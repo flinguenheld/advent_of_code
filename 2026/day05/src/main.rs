@@ -28,14 +28,11 @@ fn main() {
             buttons.push(Button::Replace { a, b });
         } else {
             let b = numbers.chars().next().unwrap();
+            let b = u32::from(b) - 48;
 
             match action.as_str() {
-                "[*]" => buttons.push(Button::Mul {
-                    b: u32::from(b) - 48,
-                }),
-                "[/]" => buttons.push(Button::Div {
-                    b: u32::from(b) - 48,
-                }),
+                "[*]" => buttons.push(Button::Mul { b }),
+                "[/]" => buttons.push(Button::Div { b }),
                 _ => buttons.push(Button::Push { b }),
             }
         }
@@ -43,47 +40,49 @@ fn main() {
     // ------------------------------------------------------------------------
     // ------------------------------------------------------------------------
 
-    println!("{:?}", buttons);
-
-    let mut results: HashSet<u32> = HashSet::new();
-    run(&buttons, 0, &mut results, 3);
-
-    println!("Part one: {}", results.iter().sum::<u32>());
-
-    // --
-    let mut results: HashSet<u32> = HashSet::new();
-    run_p2(&buttons, 0, &mut results);
-
-    println!("Part two: {}", results.iter().sum::<u32>());
+    println!("Part one: {}", p1(&buttons).iter().sum::<u32>());
+    println!("Part two: {}", p2(&buttons).iter().sum::<u32>());
 }
 
-fn run(buttons: &[Button], current: u32, results: &mut HashSet<u32>, deep: u32) {
-    if deep != 0 {
+fn p1(buttons: &[Button]) -> HashSet<u32> {
+    fn run(buttons: &[Button], results: &mut HashSet<u32>, current: u32, deep: u32) {
+        if deep != 0 {
+            for bt in buttons.iter() {
+                let val = apply_button(current, bt);
+
+                results.insert(val);
+                run(buttons, results, val, deep - 1);
+            }
+        }
+    }
+
+    let mut results: HashSet<u32> = HashSet::new();
+    run(buttons, &mut results, 0, 3);
+    results
+}
+
+fn p2(buttons: &[Button]) -> HashSet<u32> {
+    fn run(buttons: &[Button], current: u32, results: &mut HashSet<u32>) {
         for bt in buttons.iter() {
             let val = apply_button(current, bt);
 
-            results.insert(val);
-            run(buttons, val, results, deep - 1);
+            if val <= 9999 && !results.contains(&val) {
+                results.insert(val);
+                run(buttons, val, results);
+            }
         }
     }
+
+    let mut results: HashSet<u32> = HashSet::new();
+    run(buttons, 0, &mut results);
+    results
 }
 
-fn run_p2(buttons: &[Button], current: u32, results: &mut HashSet<u32>) {
-    for bt in buttons.iter() {
-        let val = apply_button(current, bt);
-
-        if !results.contains(&val) && val <= 9999 {
-            results.insert(val);
-            run_p2(buttons, val, results);
-        }
-    }
-}
-
-// -------------------------------------------------------------- BUTTONS -----
 // ----------------------------------------------------------------------------
+// -------------------------------------------------------------- BUTTONS -----
 #[derive(Debug, Clone, Copy)]
 enum Button {
-    Push { b: char },
+    Push { b: u32 },
     Mul { b: u32 },
     Div { b: u32 },
     Replace { a: char, b: char },
@@ -108,9 +107,8 @@ fn apply_button(value: u32, operation: &Button) -> u32 {
     }
 }
 
-fn bt_push(value: u32, b: char) -> u32 {
-    let val = format!("{}{}", value, b);
-    val.parse::<u32>().unwrap_or(0)
+fn bt_push(value: u32, b: u32) -> u32 {
+    value * 10 + b
 }
 
 fn bt_replace(value: u32, a: char, b: char) -> u32 {
@@ -124,11 +122,5 @@ fn bt_octal(value: u32) -> u32 {
     val.parse::<u32>().unwrap_or(0)
 }
 fn bt_backspace(value: u32) -> u32 {
-    let mut val = format!("{}", value);
-    if !val.is_empty() {
-        val.pop();
-        val.parse::<u32>().unwrap_or(0)
-    } else {
-        0
-    }
+    value / 10
 }
